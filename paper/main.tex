@@ -1,0 +1,347 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage[margin=1in]{geometry}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\sigmainf}{\sigma_\infty}
+
+\title[Lower Bounds for Total Stopping Time via Multi-Scale Potentials]{Lower Bounds for the Total Stopping Time of $3x+1$ Iterates via Multi-Scale Potential Certificates}
+
+\author{Dan Fingal-Surma}
+\email{dfingal@gmail.com}
+\date{December 5, 2026}
+
+\begin{document}
+
+\begin{abstract}
+We prove unconditionally that there exist infinitely many positive integers $n$ having finite compressed $3x+1$ total stopping time $\sigmainf(n)$ satisfying
+\[
+  \sigmainf(n) \ge 8.0064 \ln n > 8 \ln n.
+\]
+This corresponds to an asymptotic ones-ratio of $p/q = 15/29$ and explicit multiplier $c_{15/29} = 29 / (29 \ln 2 - 15 \ln 3) \approx 8.0064407$, improving upon the bounds $6.14316 \ln n$ ($p/q = 14/29$) of Applegate and Lagarias and $6.9521 \ln n$ ($p/q = 1/2$) of Amano.
+
+The improvement comes from replacing single-modulus residue certificates with multi-scale coarse-landing potential certificates modulo $3^w$, which permit backward paths to terminate early modulo any power $3^d$ ($1 \le d \le w$) bounded below by the minimum potential over refinements mod $3^w$. For $14/29$ ($w=3$) this reduces the certificate from $350{,}688{,}758$ trees to $127{,}020$ leaves; for $1/2$ ($w=6$) from $19{,}065{,}883{,}794$ paths to $881{,}256$ leaves; and for $15/29$ ($w=5$) to $4{,}939{,}639{,}998$ leaves. All theorems linking a valid certificate and anchor witness to an infinite family of convergent iterates are formalized and machine-checked in Lean~4 (\texttt{v4.36.0}), including full in-Lean verification of $14/29$ and $1/2$, while the $15/29$ leaf search is checked by a standalone zero-dependency Rust verifier.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}
+
+Let $T : \N \to \N$ denote the compressed $3x+1$ map:
+\[
+  T(n) =
+  \begin{cases}
+    n / 2 & \text{if } n \equiv 0 \pmod{2}, \\
+    (3n + 1) / 2 & \text{if } n \equiv 1 \pmod{2}.
+  \end{cases}
+\]
+For $n \ge 1$, if $T^k(n) = 1$ for some $k \ge 0$, the \emph{total stopping time} $\sigmainf(n)$ is the least such $k$, and we let $e(n, k)$ denote the number of odd terms among $T^0(n), T^1(n), \dots, T^{k-1}(n)$. Because $T(n) \ge n/2$, every convergent integer $n \ge 1$ satisfies $\sigmainf(n) \ge (\ln 2)^{-1} \ln n \approx 1.4427 \ln n$. Stochastic branching-process models of Lagarias and Weiss~\cite{lagarias1992} predict that typical integers satisfy $\sigmainf(n) \approx 2(\ln(4/3))^{-1} \ln n \approx 6.95212 \ln n$ (see also~\cite{lagarias1985,inselmann2024}) and predict extremal trajectories reaching $\limsup_{n \to \infty} \sigmainf(n)/\ln n \approx 41.677647$.
+
+Proving unconditional lower bounds for infinitely many convergent integers requires constructing trajectories that both sustain a high ones-ratio $e(n, k) / k$ and provably reach $1$. Applegate and Lagarias~\cite{applegate2003} showed how to build such an infinite family by backward search modulo powers of $3$. Starting from a convergent base integer $a_0$ (such as $a_0 = 31$, where $\sigmainf(31) = 67$ and $e(31, 67) = 39$), one shows that every integer $a \ge 5$ coprime to $3$ admits a backward transition of length $s \ge 1$ to a preimage $a'$ ($T^s(a') = a$) preserving convergence and increasing the amortized count of odd steps relative to $p/q$. Iterating this transition yields an infinite sequence of distinct convergent integers with ones-ratio approaching at least $p/q$, which gives $\sigmainf(n) \ge (q / (q \ln 2 - p \ln 3) - o(1)) \ln n$ whenever $p \ln 3 < q \ln 2$.
+
+Using tree searches down to depth $60$, Applegate and Lagarias~\cite{applegate2003} established $p/q = 14/29$ ($\sigmainf(n) > 6.14316 \ln n$) via a certificate of $350{,}688{,}758$ trees. Amano~\cite{amano2021} introduced residue-class potentials modulo $3^w$ to reach $p/q = 1/2$ ($\sigmainf(n) \ge 6.9521 \ln n$, matching the typical-trajectory constant) using $19{,}065{,}883{,}794$ critical paths of maximum depth $74$, at a computational cost of roughly one CPU-year.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Proven and computed total stopping-time lower bounds alongside prior certificates.}
+\label{tab:summary}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Ratio $p/q$ & Lower Bound ($\sigmainf(n) \ge$) & Prior Certificate & Coarse Certificate & Verification \\
+\midrule
+$1/3$ & $3.0586 \ln n$ ($3.05864$) & --- & $12$ leaves & Lean~4 kernel \\
+$2/5$ & $3.9416 \ln n$ ($3.94163$) & --- & $276$ leaves & Lean~4 kernel \\
+$14/29$ & $6.1431 \ln n$ ($6.14316$) & $350{,}688{,}758$~\cite{applegate2003} & $127{,}020$ leaves & Lean~4 (\texttt{native\_decide}) \\
+$1/2$ & $6.9521 \ln n$ ($6.95212$) & $19{,}065{,}883{,}794$~\cite{amano2021} & $881{,}256$ leaves & Lean~4 (\texttt{native\_decide}) \\
+$34/67$ & $7.3723 \ln n$ ($7.37232$) & --- & $131{,}108{,}274$ leaves & Rust exhaustive \\
+$26/51$ & $7.5148 \ln n$ ($7.51482$) & --- & $209{,}423{,}736$ leaves & Rust exhaustive \\
+$21/41$ & $7.6661 \ln n$ ($7.66616$) & --- & $687{,}635{,}872$ leaves & Rust exhaustive \\
+$15/29$ & $8.0064 \ln n$ ($8.00644$) & --- & $4{,}939{,}639{,}998$ leaves & Lean~4 bridge + Rust \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We refine Amano's potential method by allowing backward paths to terminate early at coarser moduli $3^d$ ($1 \le d \le w$), scored against a conservative multi-scale minimum table derived from $\varphi : (\Z / 3^w \Z)^\times \to \Z$. This reduction compresses certificates by three to four orders of magnitude and yields our main result.
+
+\begin{theorem}\label{thm:main}
+There exist infinitely many positive integers $n$ having finite total stopping time $\sigmainf(n)$ satisfying
+\[
+  \sigmainf(n) \ge \left(\frac{29}{29 \ln 2 - 15 \ln 3}\right) \ln n \approx 8.0064407 \ln n > 8.0064 \ln n > 8 \ln n.
+\]
+\end{theorem}
+
+Theorem~\ref{thm:main} follows from Theorem~\ref{thm:potential}, the soundness of the verification algorithm (Section~\ref{sec:verifier}), the explicit $243$-entry potential $\varphi_{15/29}$ listed in Appendix~\ref{app:phi1529}, the convergent anchor $a_0 = 31$, and an exhaustive verification of $4{,}939{,}639{,}998$ certificate leaves. Table~\ref{tab:summary} summarizes the hierarchy of bounds obtained by the same framework. All mathematical proofs in the paper are formalized and checked in Lean~4 (\texttt{v4.36.0})~\cite{demoura2021}.
+
+\section{Backward Dynamics and Multiplicative Bounds}
+
+To invert $T$ locally without splitting cases on $2$-adic valuations beyond a single step, we work with integers $a \ge 5$ coprime to $3$ equipped with a congruence precision $d \ge 1$.
+
+\begin{definition}[Backward Transitions and Congruence Evaluator]
+Define two backward transitions on $a \in \N$:
+\[
+  \sigma_{\mathrm{even}}(a) = 2a, \qquad \sigma_{\mathrm{odd}}(a) = \frac{2a - 1}{3}.
+\]
+Given a depth $d \ge 1$ and residue $r \in \{0, \dots, 3^d - 1\}$ with $3 \nmid r$, a finite word $\pi \in \{\mathrm{even}, \mathrm{odd}\}^*$ of length $|\pi|$ and odd-letter count $\mathrm{odd}(\pi)$ passes the symbolic congruence evaluator from $(r, d)$ to $(r_{\mathrm{end}}, d_{\mathrm{end}})$ if, starting from $(r_0, d_0) = (r, d)$ and scanning left to right:
+\begin{itemize}
+  \item an $\mathrm{even}$ letter requires $d_i \ge 1$ and updates $(r_{i+1}, d_{i+1}) = (2r_i \bmod 3^{d_i},\; d_i)$;
+  \item an $\mathrm{odd}$ letter requires $d_i \ge 2$ and $r_i \equiv 2 \pmod{3}$, sets
+  \[
+    r_{i+1} = \left\lfloor \frac{2r_i - 1}{3} \right\rfloor \bmod 3^{d_i - 1}, \qquad d_{i+1} = d_i - 1,
+  \]
+  and rejects if $3 \mid r_{i+1}$.
+\end{itemize}
+For any $a \in \N$, let $\pi \cdot a$ denote the result of applying the letters of $\pi$ left to right to $a$.
+\end{definition}
+
+If $a = r + 3^d m$ with $d \ge 2$ and $r \equiv 2 \pmod{3}$, then $3 \mid (2r - 1)$ and
+\[
+  \frac{2a - 1}{3} = \frac{2r - 1}{3} + 2m \cdot 3^{d-1},
+\]
+so $\sigma_{\mathrm{odd}}(a) \bmod 3^{d-1}$ depends only on $r \bmod 3^d$, losing one factor of $3$ in modulus precision. Multiples of $3$ have no $\mathrm{odd}$ preimages and are excluded at every step. Under this exclusion, the invariant $a \ge 5$ is preserved: $(2a - 1)/3 < 5$ with $a \ge 5$ and $a \equiv 2 \pmod{3}$ occurs only at $a = 5$, whose preimage $\sigma_{\mathrm{odd}}(5) = 3$ is divisible by $3$ and rejected.
+
+\begin{lemma}[Soundness of Backward Congruence Evaluation]\label{lem:simpathend}
+Suppose $a \ge 5$, $3 \nmid a$, $d \ge 1$, and $a \equiv r \pmod{3^d}$. If $\pi$ passes the symbolic congruence evaluator from $(r, d)$ to $(r_{\mathrm{end}}, d_{\mathrm{end}})$, then $a' = \pi \cdot a$ satisfies:
+\begin{enumerate}
+  \item $a' \ge 5$, $3 \nmid a'$, $d_{\mathrm{end}} \ge 1$, and $a' \equiv r_{\mathrm{end}} \pmod{3^{d_{\mathrm{end}}}}$;
+  \item $T^{|\pi|}(a') = a$, $T^j(a') \ge 5$ for all $0 \le j < |\pi|$, and $e(a', |\pi|) = \mathrm{odd}(\pi)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+We proceed by induction on $|\pi|$. If $\pi$ is empty, all claims hold trivially. For a single $\mathrm{even}$ transition from $a$ to $b = 2a$, we have $b \ge 5$, $3 \nmid b$, $T(b) = a$, and $b \equiv 2r \pmod{3^d}$. For a single valid $\mathrm{odd}$ transition from $a$ to $b = (2a - 1)/3$, the condition $3 \nmid r'$ rules out $a = 5$ (and hence gives $b \ge 5$), $b$ is odd with $T(b) = (3b + 1)/2 = a$, and $b \equiv \lfloor (2r - 1)/3 \rfloor \pmod{3^{d-1}}$. Applying the induction hypothesis to the remainder of $\pi$ from $b$ places the extra step at index $|\pi| - 1$ of the forward orbit from $a'$, adding $1$ to $e(a', |\pi|)$ if and only if the first letter is $\mathrm{odd}$.
+\end{proof}
+
+Relating the ones-ratio $e(n, k) / k$ to $\sigmainf(n)$ uses the standard multiplicative lower bound along any trajectory.
+
+\begin{lemma}\label{lem:logbound}
+For all $n, k \in \N$, writing $e = e(n, k)$, we have $3^e n \le 2^k T^k(n)$. In particular, if $n \ge 1$, $T^k(n) = 1$, $p k \le q e$, and $p \ln 3 < q \ln 2$, then
+\[
+  \frac{q}{q \ln 2 - p \ln 3} \ln n \le k.
+\]
+\end{lemma}
+
+\begin{proof}
+Since $2T(x) = x$ when $x$ is even and $2T(x) = 3x + 1 > 3x$ when $x$ is odd, induction on $k$ yields $3^e n \le 2^k T^k(n)$. Setting $T^k(n) = 1$ and taking natural logarithms gives $e \ln 3 + \ln n \le k \ln 2$. Multiplying by $q \ge 0$ and substituting $p k \ln 3 \le q e \ln 3$ gives $q \ln n \le k(q \ln 2 - p \ln 3)$, from which the bound follows.
+\end{proof}
+
+\section{Multi-Scale Potential Certificates}
+
+In Applegate and Lagarias~\cite{applegate2003}, every leaf word $\pi$ must satisfy $q \cdot \mathrm{odd}(\pi) - p \cdot |\pi| \ge 0$ directly. Amano~\cite{amano2021} introduced an integer potential $\varphi$ on $(\Z / 3^w \Z)^\times$, permitting a branch at $a \equiv r \pmod{3^w}$ to close whenever $q \cdot \mathrm{odd}(\pi) - p \cdot |\pi| + \varphi(a' \bmod 3^w) - \varphi(r) \ge 0$, provided $d_{\mathrm{end}} \ge w$ so that $a' \bmod 3^w$ is known.
+
+The constraint $d_{\mathrm{end}} \ge w$ forbids a path starting at depth $d$ from using more than $d - w$ odd steps. We remove this restriction by scoring early exits at any depth $1 \le d_{\mathrm{end}} \le w$ via a conservative multi-scale minimum table.
+
+\begin{definition}[Coarse Potential Table]
+Fix integers $p, q, w \ge 1$ and an integer potential $\varphi : \{0, \dots, 3^w - 1\} \to \Z$. A family of tables $(\Phi_d)_{1 \le d \le w}$, where $\Phi_d$ maps $\{r < 3^d : 3 \nmid r\}$ to $\Z$, is \emph{valid for $\varphi$} if $\Phi_w(r) \le \varphi(r)$ for all coprime $r < 3^w$, and for every $1 \le d < w$, coprime $r < 3^d$, and $t \in \{0, 1, 2\}$,
+\[
+  \Phi_d(r) \le \Phi_{d+1}(r + t \cdot 3^d).
+\]
+In practice we take the pointwise largest valid table, defined top-down by $\Phi_w = \varphi$ and $\Phi_d(r) = \min_{t \in \{0, 1, 2\}} \Phi_{d+1}(r + t \cdot 3^d)$. Define the combined landing potential $\mathrm{phiAt}_w(d, r)$ for $d \ge 1$ by
+\[
+  \mathrm{phiAt}_w(d, r) =
+  \begin{cases}
+    \Phi_d(r) & \text{if } 1 \le d \le w, \\
+    \varphi(r \bmod 3^w) & \text{if } d > w.
+  \end{cases}
+\]
+\end{definition}
+
+When a deep branch reaches $d_{\mathrm{end}} < w$ and its worst-case floor $\Phi_{d_{\mathrm{end}}}(r_{\mathrm{end}})$ already clears $\varphi(r \bmod 3^w)$, no further branching is required to recover the lost $3$-adic digits. The following lemma guarantees soundness of any such early exit.
+
+\begin{lemma}\label{lem:coarsefloor}
+If $(\Phi_d)_{1 \le d \le w}$ is valid for $\varphi$, $d \ge 1$, and $b \in \N$ satisfies $3 \nmid b$, then
+\[
+  \mathrm{phiAt}_w(d, b \bmod 3^d) \le \varphi(b \bmod 3^w).
+\]
+\end{lemma}
+
+\begin{proof}
+If $d > w$, then $(b \bmod 3^d) \bmod 3^w = b \bmod 3^w$ because $3^w \mid 3^d$. If $1 \le d \le w$, note that $b \bmod 3^{j+1} = (b \bmod 3^j) + t_j \cdot 3^j$ with $t_j = \lfloor b / 3^j \rfloor \bmod 3 \in \{0, 1, 2\}$. Induction on $w - d$ chains $\Phi_d(b \bmod 3^d) \le \dots \le \Phi_w(b \bmod 3^w) \le \varphi(b \bmod 3^w)$.
+\end{proof}
+
+\begin{definition}[Admissible Backward Step]
+An integer $a \ge 5$ ($3 \nmid a$) admits an \emph{admissible backward step} relative to $(p, q, w, \varphi)$ if there exist $a' \ge 5$ ($3 \nmid a'$) and $s \ge 1$ such that $T^s(a') = a$, $T^j(a') \ge 5$ for all $0 \le j < s$, and
+\[
+  p s + \varphi(a \bmod 3^w) \le q e(a', s) + \varphi(a' \bmod 3^w).
+\]
+\end{definition}
+
+As an immediate special case, if a residue $r < 3^w$ ($3 \nmid r$) satisfies $\varphi(r) \le \varphi(2r \bmod 3^w) - p$, then every $a \equiv r \pmod{3^w}$ admits the single-step transition $a' = 2a$ ($s = 1$, $e = 0$). We call such residues \emph{even-inactive}; for $p/q = 15/29$ and $w = 5$, $115$ of the $162$ coprime residues modulo $243$ are even-inactive, leaving $47$ active root trees.
+
+\begin{theorem}[Multi-Scale Potential Convergence]\label{thm:potential}
+Suppose $w \ge 1$, $p \ln 3 < q \ln 2$, and $M \in \Z$ satisfies $\varphi(r) \le M$ for all coprime $r < 3^w$. Assume:
+\begin{enumerate}
+  \item There exist $a_0 \ge 5$ ($3 \nmid a_0$) and $k_0 \ge 1$ such that $\sigmainf(a_0) = k_0$ and
+  \[
+    p k_0 + M \le q e(a_0, k_0) + \varphi(a_0 \bmod 3^w);
+  \]
+  \item Every integer $a \ge 5$ with $3 \nmid a$ admits an admissible backward step relative to $(p, q, w, \varphi)$.
+\end{enumerate}
+Then for every $N \in \N$, there exist $n \ge N$ and $k \ge 1$ such that $\sigmainf(n) = k$ and
+\[
+  \frac{q}{q \ln 2 - p \ln 3} \ln n \le k.
+\]
+\end{theorem}
+
+\begin{proof}
+Consider the invariant $\mathrm{Inv}(a, k)$ asserting $a \ge 5$, $3 \nmid a$, $k \ge 1$, $\sigmainf(a) = k$, and
+\[
+  p k + M \le q e(a, k) + \varphi(a \bmod 3^w).
+\]
+By assumption (1), $\mathrm{Inv}(a_0, k_0)$ holds. Given $(a, k)$ satisfying $\mathrm{Inv}(a, k)$, apply assumption (2) to choose $(a', s)$ with $a' \ge 5$, $3 \nmid a'$, $s \ge 1$, $T^s(a') = a$, and $T^j(a') \ge 5 > 1$ for $0 \le j < s$. Because no term in the prefix hits $1$, we have $\sigmainf(a') = s + k > k$ and $e(a', s + k) = e(a', s) + e(a, k)$. Adding the admissible-step inequality to the inequality in $\mathrm{Inv}(a, k)$ cancels $\varphi(a \bmod 3^w)$ and yields $\mathrm{Inv}(a', s + k)$.
+
+Starting at $(a_0, k_0)$ and iterating this construction produces a sequence $(a_m, k_m)_{m \ge 0}$ with $k_0 < k_1 < k_2 < \dots$. Since $\sigmainf(a_m) = k_m$ uniquely determines $k_m$ from $a_m$, the integers $a_m$ are pairwise distinct. Consequently, for any $N \in \N$, the set $\{a_0, \dots, a_N\}$ has cardinality $N + 1$ and must contain some $a_m \ge N$. Using $\varphi(a_m \bmod 3^w) \le M$ in $\mathrm{Inv}(a_m, k_m)$ gives $p k_m \le q e(a_m, k_m)$, and Lemma~\ref{lem:logbound} yields the stated bound with $n = a_m$ and $k = k_m$.
+\end{proof}
+
+Note that tracking strict monotonicity of stopping time $k_m = \sigmainf(a_m)$ establishes distinctness of $a_m$ directly without requiring auxiliary step-growth inequalities such as $5^e \cdot 2^k > 16^e$.
+
+\section{Certificate Verification Algorithm}\label{sec:verifier}
+
+To verify hypothesis (2) of Theorem~\ref{thm:potential} across all active residues modulo $3^w$, our verifier combines precomputed dynamic-programming (DP) tables up to a cutoff depth $D_{\mathrm{tab}} \ge w + 1$, upper-bound pruning tables up to $D_{\mathrm{ub}} \ge D_{\mathrm{tab}}$, and bounded-depth exact-$e$ search down to $D_{\mathrm{tab}}$.
+
+\subsection{Exact Dynamic Programming up to Depth \texorpdfstring{$D_{\mathrm{tab}}$}{D\_tab}}
+
+For $1 \le d \le D_{\mathrm{tab}}$ and $r < 3^d$ ($3 \nmid r$), let $\mathrm{dp}[d][r]$ represent a lower bound on the best score
+\[
+  q \cdot \mathrm{odd}(\pi) - p \cdot |\pi| + \mathrm{phiAt}_w(d_{\mathrm{end}}, r_{\mathrm{end}})
+\]
+realized by a valid backward path $\pi$ starting at $(r, d)$, with $|\pi| \ge 0$ permitted when $d \le w$ and $|\pi| \ge 1$ enforced when $d > w$. Each layer $d = 1, \dots, D_{\mathrm{tab}}$ is built sequentially:
+\begin{enumerate}
+  \item Initialize $\mathrm{dp}[d][r] = \Phi_d(r)$ if $d \le w$, or $-\infty$ if $d > w$.
+  \item If $d \ge 2$, for every $r < 3^d$ with $r \equiv 2 \pmod{3}$, compute $r' = \lfloor (2r - 1)/3 \rfloor \bmod 3^{d-1}$; whenever $3 \nmid r'$ and $\mathrm{dp}[d-1][r'] > -\infty$, set $\mathrm{dp}[d][r] \leftarrow \max(\mathrm{dp}[d][r],\; q - p + \mathrm{dp}[d-1][r'])$.
+  \item Multiplication by $2$ permutes $(\Z / 3^d \Z)^\times$ in a single cycle of length $2 \cdot 3^{d-1}$ (since $2$ is a primitive root modulo every power of $3$). Two reverse sweeps along the cycle $c \mapsto 2c \bmod 3^d$ propagate $\mathrm{dp}[d][c] \leftarrow \max(\mathrm{dp}[d][c],\; \mathrm{dp}[d][2c \bmod 3^d] - p)$ to fixed point in $O(3^d)$ time.
+\end{enumerate}
+
+At a root $r < 3^w$ ($3 \nmid r$), nonemptiness ($|\pi| \ge 1$) is checked explicitly by testing one odd step into $\mathrm{dp}[w-1]$ (when $w \ge 2$ and $r \equiv 2 \pmod{3}$) or one even step into $\mathrm{dp}[w]$. Any active root that fails this check is expanded into subtrees $r + t \cdot 3^d$ ($t \in \{0, 1, 2\}$) up to a maximum tree depth $D_{\max}$. At any node $(d, r)$ with $w < d \le D_{\mathrm{tab}}$, leaf closure is an $O(1)$ comparison $\mathrm{dp}[d][r] \ge \varphi(r \bmod 3^w)$.
+
+\subsection{Bounded Depth-First Search and Pruning above \texorpdfstring{$D_{\mathrm{tab}}$}{D\_tab}}
+
+When $d > D_{\mathrm{tab}}$, a leaf candidate seeks a path $\pi$ of length $|\pi| \le K_{\max}$ ending in layer $D_{\mathrm{tab}}$ with score at least $\varphi_{\mathrm{in}} = \varphi(r \bmod 3^w)$. At any search state $(d', r')$ ($D_{\mathrm{tab}} < d' \le d$) with accumulated length $k$ and odd count $e$:
+\begin{itemize}
+  \item First check an upper bound $\mathrm{ub}(d', r')$. Define
+  \[
+    B_{\mathrm{tail}} = \max_{1 \le d_0 \le w} \Big((w - d_0)(q - p) + \max_{3 \nmid s} \Phi_{d_0}(s)\Big),
+  \]
+  which bounds the total score contribution attainable after descending into layers $d_0 \le w$. Precomputing a relaxed DP table $\mathrm{ubOdd}[j][s]$ over residues mod $3^{j+1}$ ($j \le D_{\mathrm{ub}} - 1$) that tracks up to $j$ remaining odd transitions modulo $3^{j+1}$ without requiring congruence mod $3^w$ gives an upper bound $\mathrm{ub}(d', r')$ on the score achievable from $(d', r')$. If $q e - p k + \mathrm{ub}(d', r') < \varphi_{\mathrm{in}}$, the search branch fails immediately. Moreover, at the root call $(d, r)$ with $d - w \ge D_{\mathrm{ub}} - 1$ and deficit $\Delta = \varphi_{\mathrm{in}} - \mathrm{ub}(d, r) > 0$, no descendant can close until at least $\lceil \Delta / (q - p) \rceil$ additional tree levels have been expanded, so leaf checks can be skipped over those intermediate depths.
+  \item Otherwise, enumerate runs of $m = 0, 1, 2, \dots$ consecutive $\mathrm{even}$ steps ($r_m = 2^m r' \bmod 3^{d'}$) subject to $k + m + 1 \le K_{\max}$ and the exact integer score budget
+  \[
+    p(k + m + 1) \le (q - p)(d' - w) + q(e + 1) + B_{\mathrm{tail}} - \varphi_{\mathrm{in}},
+  \]
+  recursing to depth $d' - 1$ whenever $r_m \equiv 2 \pmod{3}$ and $3 \nmid \lfloor (2r_m - 1)/3 \rfloor \bmod 3^{d'-1}$. At depth $d' = D_{\mathrm{tab}} + 1$, each odd transition checks layer $\mathrm{dp}[D_{\mathrm{tab}}]$ directly.
+\end{itemize}
+
+\begin{remark}
+Soundness never depends on optimality or admissibility of the pruning table $\mathrm{ubOdd}$, the budget bound $B_{\mathrm{tail}}$, or the level-skipping calculation. If any pruning condition rejects a valid path, the verifier simply expands the node into three child residues modulo $3^{d+1}$ (or fails if $d \ge D_{\max}$). Acceptance occurs only when every branch terminates at a leaf whose score is explicitly realized through $\mathrm{dp}[D_{\mathrm{tab}}]$.
+\end{remark}
+
+\section{Formal Verification in Lean~4 and Independent Checking}
+
+All mathematical proofs and verifier soundness arguments are formalized in Lean~4 (\texttt{v4.36.0}) with Mathlib (\texttt{v4.36.0}). Every proof in the repository is complete and accepted by the Lean~4 kernel without additional axioms beyond those listed in Table~\ref{tab:axioms}.
+
+\begin{sloppypar}
+To keep computational verification fast inside Lean without precompiling Mathlib, the executable checker and embedded potential arrays (\texttt{phi\_14\_29}, \texttt{phi\_1\_2}, \texttt{phi\_15\_29}) live in a standalone Mathlib-free library \texttt{CollatzVerifierCore} compiled with native shared-library support (\texttt{precompileModules = true}). Importing only standard \texttt{Init}, \texttt{CollatzVerifierCore} defines \texttt{computeCoarse}, \texttt{checkCoarseTable}, \texttt{buildDPExact}, \texttt{buildUbOdd}, \texttt{exploreSubtree}, and \texttt{verifyCoarseAll}. Separating this module from Mathlib reduces the in-Lean \texttt{native\_decide} proof of $14/29$ from $45.0\text{ s}$ under the Lean bytecode interpreter to $2.76\text{ s}$, checks $1/2$ in $30.4\text{ s}$, and produces a standalone executable \texttt{lake exe verify}.
+\end{sloppypar}
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Formal declarations in namespace \texttt{CollatzStoppingTime} and axioms reported by \texttt{\#print axioms}. ``Standard'' denotes \texttt{[propext, Classical.choice, Quot.sound]}.}
+\label{tab:axioms}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & Lean Declaration & Axioms Reported \\
+\midrule
+Ratio $1/3$ bound ($3.0586 \ln n$) & \texttt{infinitely\_many\_stopping\_time\_1\_3} & Standard \\
+Ratio $2/5$ bound ($3.9416 \ln n$) & \texttt{infinitely\_many\_stopping\_time\_2\_5} & Standard \\
+Theorem~\ref{thm:potential} & \texttt{infinitely\_many\_explicit\_const\_of\_potential} & Standard \\
+Verifier soundness & \texttt{verifyCoarseAll\_sound} & Standard \\
+End-to-end bridge & \texttt{infinitely\_many\_of\_verifyCoarseAll} & Standard \\
+$1/4$ smoke check ($w=1$) & \texttt{verifyCoarseAll\_smoke\_1\_4} & \emph{(none)} \\
+Theorem~\ref{thm:main} ($\ge 8.0064 \ln n$) & \texttt{record\_15\_29\_of\_verifyCoarseAll} & Standard \\
+Theorem~\ref{thm:main} ($> 8 \ln n$) & \texttt{record\_gt\_8\_of\_verifyCoarseAll} & Standard \\
+Applegate--Lagarias $14/29$ & \texttt{applegate\_lagarias\_bound} & Standard + \texttt{native\_decide} \\
+Amano $1/2$ & \texttt{amano\_bound} & Standard + \texttt{native\_decide} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{sloppypar}
+On the proof side, \texttt{CollatzStoppingTime.Basic} and \texttt{Certificate} formalize $T$, \texttt{onesCount}, \texttt{ReachesOneIn}, the anchor $a_0 = 31$ ($\sigmainf(31) = 67$, $e(31, 67) = 39$ checked by \texttt{decide}), and Lemma~\ref{lem:logbound}. \texttt{PotentialCert} formalizes coarse tables, Lemma~\ref{lem:simpathend}, Lemma~\ref{lem:coarsefloor}, and Theorem~\ref{thm:potential}. \texttt{DPVerifier} proves by structural induction that every stage of \texttt{verifyCoarseAll} preserves \texttt{ValidScore}, establishing \texttt{verifyCoarseAll\_sound} and \texttt{infinitely\_many\_of\_verifyCoarseAll}. Together with kernel-evaluated checks on $\max \varphi$, the anchor inequality at $a_0 = 31$, and Mathlib's 9-digit bounds on $\ln 2$ and $\ln 3$, this yields unconditional in-Lean proofs for $14/29$ and $1/2$ (using \texttt{native\_decide} on \texttt{verify\_14\_29} and \texttt{verify\_1\_2}) and proves Theorem~\ref{thm:main} conditionally on \texttt{verifyCoarseAll 15 29 5 phi\_15\_29 tabD ubD maxD maxKCap = true} using only Lean's three standard axioms.
+\end{sloppypar}
+
+\begin{sloppypar}
+For $p/q = 15/29$, evaluating $4.94 \times 10^9$ leaves inside Lean's single-threaded \texttt{verifyCoarseAll} is impractical as a single proof term, though individual roots can be checked directly via \texttt{lake exe verify 15/29 --root r}. Exhaustive verification of all $162$ roots modulo $243$ is carried out by a standalone zero-external-dependency Rust verifier (\texttt{rust/src/bin/verify.rs}, built from a small trusted core separate from the search heuristics in \texttt{rust/src/search.rs}). Rather than accepting DP scores on trust during the depth-first search, each time the Rust verifier locates a winning leaf word $\pi$ above $D_{\mathrm{tab}}$ it re-simulates $\pi$ step-by-step with an independent path checker (\texttt{verify\_leaf\_u64} for $d \le 39$ and \texttt{verify\_leaf\_u128} for $d \le 79$) and confirms $q \cdot \mathrm{odd}(\pi) - p \cdot |\pi| + \mathrm{phiAt}_w(d_{\mathrm{end}}, r_{\mathrm{end}}) - \varphi(r \bmod 3^w) \ge 0$ directly.
+\end{sloppypar}
+
+\section{Computational Results}
+
+Using coordinate descent and simulated annealing over integer potentials (\texttt{search.rs}) guided by estimated subtree sizes, we obtained coarse potentials for $14/29$, $1/2$, $34/67$, $26/51$, $21/41$, and $15/29$. For $p/q = 15/29$ at width $w = 5$ ($3^5 = 243$), the potential $\varphi_{15/29}$ (Appendix~\ref{app:phi1529}) takes values in $[-45, 112]$, attaining its minimum $-45$ at $r = 223$ and its maximum $M = 112$ at $r \in \{152, 182\}$. Of the $162$ coprime residues modulo $243$, $115$ are even-inactive and $47$ require tree search. At the anchor $a_0 = 31$ ($\sigmainf(31) = 67$, $e(31, 67) = 39$, $\varphi_{15/29}(31) = 29$), the anchor condition holds with surplus $+43$:
+\[
+  29 \cdot 39 - 15 \cdot 67 + 29 - 112 = 1131 - 1005 - 83 = +43 \ge 0.
+\]
+With $\ln 2 = 0.6931471805\dots$ and $\ln 3 = 1.0986122886\dots$, the stopping-time constant is
+\[
+  c_{15/29} = \frac{29}{29 \ln 2 - 15 \ln 3} = 8.00644070\ldots > 8.0064 > 8.
+\]
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Certificate parameters, leaf counts, extrema, and runtimes on an 8-core Apple M1 Pro (16 GiB RAM, macOS 27.2.1, \texttt{rustc 1.97.1}, Lean \texttt{v4.36.0}).}
+\label{tab:runs}
+\begin{tabular}{@{}lcrrrrrl@{}}
+\toprule
+$p/q$ & $w$ & Active / Inact. & $D_{\mathrm{tab}}$ / $D_{\mathrm{ub}}$ & Leaves Verified & Max $d$ & Max $k$ & Runtime (Rust / Lean) \\
+\midrule
+$14/29$ & $3$ & $4 / 14$ & $12 / 12$ & $127{,}020$ & $24$ & $44$ & $0.0410\text{ s}$ / $0.874\text{ s}$ \\
+$1/2$ & $6$ & $131 / 355$ & $13 / 13$ & $881{,}256$ & $31$ & $52$ & $0.6698\text{ s}$ / $27.3\text{ s}$ \\
+$15/29$ & $5$ & $47 / 115$ & $16 / 16$ & $4{,}939{,}639{,}998$ & $42$ & $72$ & $5.63\text{ h}$ Rust ($243.7\text{k/s}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:runs} records the full verification runs. For $14/29$ and $1/2$, the Lean~4 formal proofs use conservative bounds $(D_{\max}, K_{\max}) = (26, 46)$ and $(33, 55)$ covering the observed maxima $(24, 44)$ and $(31, 52)$. For $15/29$, splitting the search at depth $15$ produces $85{,}646$ subtrees totaling $4{,}939{,}639{,}998$ leaves (max depth $42$, max path length $72$, with $d = 42 > 39$ exercised on the $128$-bit verifier path). Two independent checkpointed runs of the Rust verifier completed in $5.44\text{ h}$ and $5.63\text{ h}$ ($20{,}268.5\text{ s}$), agreeing identically on leaf count, maximum depth, and maximum path length across all $85{,}646$ subtrees. Selected $15/29$ roots checked individually via \texttt{lake exe verify 15/29 --root r} pass in $130\text{ ms}$ ($r = 8$), $608\text{ ms}$ ($r = 11$), $138\text{ ms}$ ($r = 22$), and $135\text{ ms}$ ($r = 1$).
+
+\section*{Data and Code Availability}
+
+All Lean~4 proofs, exported potential files (\texttt{rust/phis/*.txt}), the standalone Rust verifier and test suite, and the LaTeX source of this paper are archived under the Apache~2.0 license at \url{https://github.com/dfings/collatz-stopping-time}.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\appendix
+
+\section{Coarse Potential Table for \texorpdfstring{$p/q = 15/29$, $w = 5$}{p/q = 15/29, w = 5}}\label{app:phi1529}
+
+Table~\ref{tab:phi1529} lists all $162$ coprime entries of $\varphi_{15/29}$ modulo $3^5 = 243$, with $\varphi_{15/29}(r) = 0$ on multiples of $3$.
+
+\input{phi_15_29_table}
+
+\end{document}

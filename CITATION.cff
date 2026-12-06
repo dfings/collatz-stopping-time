@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, formalization, or certificate data, please cite it using the metadata below."
+title: "Lower Bounds for the Total Stopping Time of 3x+1 Iterates via Multi-Scale Potential Certificates"
+version: 1.0.0
+date-released: 2026-12-05
+license: Apache-2.0
+repository-code: "https://github.com/dfings/collatz-stopping-time"
+authors:
+  - family-names: Fingal-Surma
+    given-names: Dan
+    email: dfingal@gmail.com
+keywords:
+  - Collatz conjecture
+  - total stopping time
+  - formal verification
+  - Lean 4
+  - Rust
+  - computational number theory

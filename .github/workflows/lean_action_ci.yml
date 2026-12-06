@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lean:
+    name: Lean 4 Proofs & Native Verifier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+      - name: Verify zero sorry
+        run: |
+          if grep -rn "sorry" CollatzStoppingTime/ CollatzVerifierCore* VerifyMain.lean; then
+            echo "Found sorry in Lean sources"
+            exit 1
+          fi
+      - name: Build and run native verifier CLI (14/29)
+        run: |
+          lake build verify
+          lake exe verify 14/29
+
+  rust:
+    name: Rust Verifier & Search Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust test suite (debug & release)
+        working-directory: rust
+        run: |
+          cargo test
+          cargo test --release
+      - name: Run standalone verifier (14/29)
+        working-directory: rust
+        run: |
+          cargo run --release --bin verify -- --phi-file phis/phi_14_29_w3.txt --tab-d 12 --ub-d 12
