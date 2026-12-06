@@ -1,5 +1,7 @@
 # Lower Bounds for the Total Stopping Time of $3x+1$ Iterates
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24880707.svg)](https://doi.org/10.5281/zenodo.24880707)
+
 Lean 4 (`v4.36.0`) formalization and standalone Rust verifier for unconditional asymptotic lower bounds on the compressed $3x+1$ (Collatz) total stopping time $\sigma_\infty(n) \ge c \ln n$ holding for infinitely many positive integers $n$.
 
 All Lean 4 proofs are complete and checked by the Lean kernel. Both $p/q = 14/29$ ($\sigma_\infty(n) \ge 6.1431 \ln n$, Applegate–Lagarias) and $p/q = 1/2$ ($\sigma_\infty(n) \ge 6.9521 \ln n$, Amano) are proved inside Lean via `native_decide`, while $p/q = 15/29$ ($\sigma_\infty(n) \ge 8.0064 \ln n > 8 \ln n$) combines a conditional Lean kernel theorem (`record_15_29_of_verifyCoarseAll`, `record_gt_8_of_verifyCoarseAll`) using only standard foundational axioms with an exhaustive `4,939,639,998`-leaf verification in Rust.
@@ -123,5 +125,6 @@ cargo run --release --bin verify -- --phi-file phis/phi_15_29_w5_v2.txt \
 ## Paper and Citation
 
 - Paper source and compiled PDF: [`paper/main.tex`](paper/main.tex), [`paper/main.pdf`](paper/main.pdf)
+- Zenodo archive: https://doi.org/10.5281/zenodo.24880707
 - Citation metadata: [`CITATION.cff`](CITATION.cff)
 - License: Apache License 2.0 ([`LICENSE`](LICENSE))
